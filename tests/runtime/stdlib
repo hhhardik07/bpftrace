@@ -87,3 +87,8 @@ CLEANUP rm -f /tmp/bpftrace-strcontains-no-kernel-btf.btf
 RUN unshare -m sh -c 'mount -t tmpfs tmpfs /sys/kernel/btf && BPFTRACE_BTF=/tmp/bpftrace-strcontains-no-kernel-btf.btf {{BPFTRACE}} -e "BEGIN { if (strcontains(comm, \"zzz\")) { printf(\"match\n\"); } else { printf(\"no match\n\"); } exit(); }"'
 EXPECT no match
 TIMEOUT 30
+
+NAME kernel_version matches uname
+RUN {{BPFTRACE}} -e 'begin { $v = kernel_version(); if ($v.major == $1 && $v.minor == $2 && $v.patch == $3) { print("MATCH"); } exit(); }' $(uname -r | grep -oE '^[0-9]+\.[0-9]+(\.[0-9]+)?' | awk -F. '{ print $1, $2, ($3 == "" ? 0 : $3) }')
+EXPECT MATCH
+TIMEOUT 5

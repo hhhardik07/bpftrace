@@ -9,6 +9,7 @@
 #include "bpffeature.h"
 #include "bpftrace.h"
 #include "collect_nodes.h"
+#include "symbols/kernel.h"
 #include "util/paths.h"
 
 namespace bpftrace::ast {
@@ -35,6 +36,9 @@ public:
 
   std::optional<Expression> visit(Builtin &builtin)
   {
+    if (builtin.ident == "__builtin_kernel_version") {
+      return expand_kernel_version(builtin);
+    }
     return fold_builtin(builtin.ident, builtin.loc);
   }
 
@@ -124,6 +128,24 @@ private:
     }
 
     return std::nullopt;
+  }
+
+  std::optional<Expression> expand_kernel_version(Builtin &builtin)
+  {
+    auto version = symbols::running_kernel_version();
+    if (!version) {
+      builtin.addError() << "Unable to determine the kernel version";
+      return std::nullopt;
+    }
+
+    std::vector<std::pair<std::string, Expression>> args;
+    args.emplace_back("major",
+                      ast_.make_node<Integer>(builtin.loc, version->major));
+    args.emplace_back("minor",
+                      ast_.make_node<Integer>(builtin.loc, version->minor));
+    args.emplace_back("patch",
+                      ast_.make_node<Integer>(builtin.loc, version->patch));
+    return make_record(ast_, builtin.loc, std::move(args));
   }
 
   std::optional<Expression> expand_config(const Location &loc)
